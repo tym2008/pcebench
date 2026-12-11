@@ -607,7 +607,16 @@ export class WebSerialManager {
       if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
         const vin = Math.max(0, parts[0]);
         const iin = Math.max(0, parts[1]);
-        const pin = parts.length >= 3 && !isNaN(parts[2]) ? Math.max(0, parts[2]) : Math.round(vin * iin * 1000) / 1000;
+        const calcPin = Math.round(vin * iin * 1000) / 1000;
+        let pin = calcPin;
+        if (parts.length >= 3 && !isNaN(parts[2])) {
+          const readPin = parts[2];
+          // Guard against >65.535W 16-bit mW serial overflow from PSU: only use read power if consistent with V*I
+          const tolerance = Math.max(0.1, calcPin * 0.02);
+          if (readPin >= 0 && Math.abs(readPin - calcPin) <= tolerance) {
+            pin = readPin;
+          }
+        }
         this.psuConsecutiveFailures = 0;
         return { vin, iin, pin };
       }
